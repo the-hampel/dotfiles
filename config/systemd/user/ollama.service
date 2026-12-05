@@ -9,6 +9,9 @@ ConditionPathExists=/wahoo06.local/hampel_temp/ollama/bin/ollama
 Environment=OLLAMA_MODELS=/wahoo06.local/hampel_temp/ollama/models
 # Models load on demand and unload after 10 min idle (first request pays a cold load).
 Environment=OLLAMA_KEEP_ALIVE=10m
+# Default context for requests that do not set num_ctx (e.g. the OpenAI-compatible endpoint).
+# qwen3.8:27b at 128k fits fully in the R9700's 32 GB (~27 GB); larger models spill experts/layers to CPU.
+Environment=OLLAMA_CONTEXT_LENGTH=131072
 # Listen on all interfaces so other machines (e.g. the MacBook) can reach it. No auth: internal network only.
 Environment=OLLAMA_HOST=0.0.0.0:11434
 # R9700 (gfx1201): use the ROCm backend only. EL9 Mesa RADV is non-conformant for gfx1201 and
