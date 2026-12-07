@@ -7,6 +7,22 @@ require "nvchad.options"
 --
 vim.opt.mouse = ""
 
+-- Clipboard inside herdr: herdr forwards OSC 52 writes to the local client's clipboard, but does
+-- not answer nvim's OSC 52 capability query, so nvim reports "clipboard: No provider". Use OSC 52
+-- for copy; paste "+/"* from nvim's own unnamed register (OSC 52 reads need a herdr grant and can
+-- stall; terminal paste still works). Under tmux nvim's built-in tmux provider is used instead.
+if (vim.env.TERM_PROGRAM == "herdr" or vim.env.HERDR_ENV) and not vim.env.TMUX then
+  local osc52 = require "vim.ui.clipboard.osc52"
+  local function paste()
+    return { vim.fn.split(vim.fn.getreg '"', "\n"), vim.fn.getregtype '"' }
+  end
+  vim.g.clipboard = {
+    name = "OSC 52 (herdr)",
+    copy = { ["+"] = osc52.copy "+", ["*"] = osc52.copy "*" },
+    paste = { ["+"] = paste, ["*"] = paste },
+  }
+end
+
 vim.opt.spell = true
 
 vim.g.fortran_free_source = 1
