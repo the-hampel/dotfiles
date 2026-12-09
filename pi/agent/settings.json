@@ -1,9 +1,10 @@
 {
-  "lastChangelogVersion": "1.5.2",
+  "lastChangelogVersion": "1.6.0",
   "defaultProvider": "router",
   "defaultModel": "auto",
   "warnings": {
     "anthropicExtraUsage": false
   },
-  "defaultThinkingLevel": "high"
+  "defaultThinkingLevel": "high",
+  "hideThinkingBlock": true
 }

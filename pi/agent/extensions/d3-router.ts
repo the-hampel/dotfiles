@@ -38,6 +38,8 @@ const CLASSIFY_TIMEOUT_MS = 8_000;
 const PERSONA = process.env.PI_PERSONA;
 const BIAS = process.env.PI_ROUTER_BIAS; // "opus" | "sonnet" | other = neutral
 const OPUS_THRESHOLD = BIAS === "opus" ? 0.3 : BIAS === "sonnet" ? 0.7 : 0.5;
+/** Minimum effort for Opus/Fable turns (still bounded by the user's ceiling). Override: PI_D3_OPUS_MIN_EFFORT=low|medium|high */
+const OPUS_MIN_EFFORT = (process.env.PI_D3_OPUS_MIN_EFFORT ?? "medium") as Effort;
 /** Failed tool calls within one turn after which a Sonnet turn is escalated to Opus. */
 const ESCALATE_AFTER_ERRORS = 3;
 
@@ -230,7 +232,9 @@ export default function (pi: ExtensionAPI) {
 					const conf = model === SONNET ? 1 - upProb - (0.5 - OPUS_THRESHOLD) : model === FABLE ? d.fableProb : upProb + (0.5 - OPUS_THRESHOLD);
 					if (conf < SWITCH_CONFIDENCE) model = prev.model;
 				}
-				next = { model, effort: capEffort(d.effort, request.thinkingLevel) };
+				let effort = d.effort;
+				if (model !== SONNET && EFFORTS.indexOf(effort) < EFFORTS.indexOf(OPUS_MIN_EFFORT)) effort = OPUS_MIN_EFFORT;
+				next = { model, effort: capEffort(effort, request.thinkingLevel) };
 				note = `p(opus)=${d.opusProb.toFixed(2)}${FABLE_ON ? ` p(fable)=${d.fableProb.toFixed(2)}` : ""}${PERSONA ? `, ${PERSONA}` : ""}`;
 			} catch (err) {
 				next = prev ?? { model: SONNET, effort: capEffort("medium", request.thinkingLevel) };
