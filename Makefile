@@ -54,6 +54,9 @@ files+=config/gh-dash/config.yml
 
 files+=config/herdr/config.toml
 
+# Hammerspoon 2 (macOS): per-display window layouts + Chrome fullscreen fix. layouts.json stays local.
+files+=config/Hammerspoon2/init.js
+
 files+=config/systemd/user/ollama.service
 
 files+=claude/settings.json
