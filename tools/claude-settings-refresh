@@ -1,0 +1,15 @@
+#!/bin/sh
+# Claude Code Stop/SessionEnd hook: after /model or /effort rewrote ~/.claude/settings.json,
+# make `git status` in the dotfiles repo stop listing it.
+# The clean filter (tools/git-claude-settings-clean) already hides those keys from `git diff`,
+# but git re-checks content only while the file size matches the index, so status still shows
+# " M". When the filtered diff is empty, `git add` stages nothing and just records the new size.
+# Real settings changes (non-empty diff) are left alone. Always exits 0.
+s=$(readlink -f "$HOME/.claude/settings.json" 2>/dev/null) || exit 0
+repo=$(git -C "$(dirname "$s")" rev-parse --show-toplevel 2>/dev/null) || exit 0
+cd "$repo" || exit 0
+rel=${s#"$repo"/}
+[ -n "$(git config filter.claude-settings.clean)" ] || exit 0
+[ -n "$(git status --porcelain -- "$rel" 2>/dev/null)" ] || exit 0
+git diff --quiet -- "$rel" 2>/dev/null && git add -- "$rel" 2>/dev/null
+exit 0

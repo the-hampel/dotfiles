@@ -130,7 +130,12 @@ project_docs=git/triqs/CLAUDE.md:claude/projects/triqs.md
 all: install
 
 .PHONY: install
-install: $(addprefix $(HOME)/.,$(files)) project-docs
+install: $(addprefix $(HOME)/.,$(files)) project-docs git-filters
+
+# Repo-local git filters named in .gitattributes (git config is not versioned).
+.PHONY: git-filters
+git-filters:
+	git config filter.claude-settings.clean 'tools/git-claude-settings-clean %f'
 
 .PHONY: project-docs
 project-docs:

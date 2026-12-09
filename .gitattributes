@@ -1,0 +1,3 @@
+# Hide Claude Code's /model and /effort switches (see tools/git-claude-settings-clean).
+# Inactive until `make git-filters` has configured the filter in this clone.
+claude/settings.json filter=claude-settings

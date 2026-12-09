@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""git clean filter for claude/settings.json: hide Claude Code's model/effort switches from git.
+
+/model and /effort save the choice into ~/.claude/settings.json (a symlink to this repo), so every
+switch shows up as a dotfiles change. This filter replaces the volatile keys with their values
+from HEAD before git sees the file:
+  - top-level "model" and "effortLevel"
+  - "effortLevel" inside each "modelSettings.<model>" entry
+Everything else passes through, so real settings changes still show up.
+
+Wired up by .gitattributes (claude/settings.json filter=claude-settings) and
+`make git-filters` (git config filter.claude-settings.clean ...).
+To commit a new default on purpose:  CLAUDE_SETTINGS_FILTER=off git add claude/settings.json
+"""
+import json
+import os
+import subprocess
+import sys
+
+VOLATILE = ("model", "effortLevel")
+
+
+def main():
+    raw = sys.stdin.buffer.read()
+    if os.environ.get("CLAUDE_SETTINGS_FILTER") == "off" or len(sys.argv) < 2:
+        return raw
+    try:
+        cur = json.loads(raw)
+        head = json.loads(subprocess.run(["git", "show", f"HEAD:{sys.argv[1]}"], capture_output=True,
+                                         check=True).stdout)
+    except (ValueError, subprocess.CalledProcessError):
+        return raw  # not JSON yet, or no committed version: leave untouched
+    if not isinstance(cur, dict) or not isinstance(head, dict):
+        return raw
+
+    def pin(dst, src, key):
+        """Make dst[key] what it is in src (insert, replace or delete)."""
+        if key in src:
+            dst[key] = src[key]
+        else:
+            dst.pop(key, None)
+
+    for key in VOLATILE:
+        pin(cur, head, key)
+
+    cur_ms, head_ms = cur.get("modelSettings"), head.get("modelSettings")
+    if isinstance(cur_ms, dict) or isinstance(head_ms, dict):
+        cur_ms = cur_ms if isinstance(cur_ms, dict) else {}
+        head_ms = head_ms if isinstance(head_ms, dict) else {}
+        for m in list(cur_ms) + [m for m in head_ms if m not in cur_ms]:
+            entry = cur_ms.get(m) if isinstance(cur_ms.get(m), dict) else {}
+            src = head_ms.get(m) if isinstance(head_ms.get(m), dict) else {}
+            pin(entry, src, "effortLevel")
+            if entry or m in head_ms:
+                cur_ms[m] = entry
+            else:
+                cur_ms.pop(m, None)  # entry only existed to hold a session effort level
+        if cur_ms or "modelSettings" in head:
+            cur["modelSettings"] = cur_ms
+
+    out = json.dumps(cur, indent=2, ensure_ascii=False)
+    return (out + ("\n" if raw.endswith(b"\n") else "")).encode()
+
+
+sys.stdout.buffer.write(main())
