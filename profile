@@ -97,7 +97,20 @@ elif [[ "$HOSTNAME" == *.vasp.co && "$HOSTNAME" != *porgy02 ]]; then
 
     # slurm
     # -a: include partitions we cannot submit to (hidden / AllowGroups-restricted)
-    alias qs='squeue -a --sort "P,U" -o "%.10i %.10u %30j %.12M %.2t %.4D %.6C %.14b %30R"'
+    # qs: my queued/running jobs, then my last ${QS_DONE:-5} finished jobs, newest first (sacct, last 30 days)
+    # `function qs` (not `qs()`): zsh expands an existing qs alias in `qs()` at parse time,
+    # before the unalias runs, when re-sourcing in a shell that still has the old alias.
+    unalias qs 2>/dev/null
+    function qs {
+      squeue -a --me --sort "P,U" -o "%.10i %.10u %.10q %30j %.12M %.2t %.4D %.6C %.14b %30R"
+      echo
+      sacct -X -n -P -u "$USER" -S now-30days -o JobID,JobName,Partition,State,ExitCode,Elapsed,End,NodeList 2>/dev/null \
+        | awk -F'|' '$7 != "Unknown" && $7 != "None"' | sort -t'|' -k7,7r | head -n "${QS_DONE:-5}" \
+        | awk -F'|' 'BEGIN { printf "%10s %-30s %-10s %-12s %-5s %12s %-19s %s\n", "JOBID", "NAME (finished)", "PARTITION", "STATE", "EXIT", "ELAPSED", "END", "NODELIST" }
+                     { sub(/ .*/, "", $4)  # "CANCELLED by 123" -> "CANCELLED"
+                       printf "%10s %-30.30s %-10.10s %-12.12s %-5s %12s %-19s %s\n", $1, $2, $3, $4, $5, $6, $7, $8 }'
+    }
+    alias qsa='squeue -a --sort "P,U" -o "%.10i %.10u %.10q %30j %.12M %.2t %.4D %.6C %.14b %30R"'
     export SINFO_SORT=%P
     alias si='sinfo -a'
     alias getnode='salloc --nodes=1 --time 360 --partition=guppy01,guppy02,guppy05,guppy06,guppy07 --ntasks-per-node=1 --cpus-per-task=16'
